@@ -13,6 +13,7 @@ Nothing here forces a 50/50 A/B split; components are median-centred for display
 """
 from __future__ import annotations
 
+import warnings
 from dataclasses import dataclass
 
 import numpy as np
@@ -38,6 +39,8 @@ def filter_probes(ann: pd.DataFrame, keep_ids=None, f: ProbeFilter = ProbeFilter
         m &= ann.chr.isin([f"chr{i}" for i in range(1, 23)])
     if "chr_orig" in ann:
         m &= ann.chr_orig == ann.chr
+    if "lift_ok" in ann:
+        m &= ann.lift_ok.astype(bool)
     if keep_ids is not None:
         m &= ann.probe.isin(set(keep_ids))
     if f.exclude:
@@ -109,7 +112,8 @@ def _centred_m(beta, series):
     series = np.zeros(M.shape[1]) if series is None else np.asarray(series)
     for u in np.unique(series):
         c = series == u
-        with np.errstate(all="ignore"):
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)  # all-NaN probe within a series -> NaN -> 0 below
             M[:, c] -= np.nanmean(M[:, c], 1, keepdims=True)
     return np.nan_to_num(M, nan=0.0)
 

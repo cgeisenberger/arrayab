@@ -11,7 +11,8 @@ approach (minfi `compartments()`) in numpy, with fixes that make it work on data
 | `extractAB` after `compartments()` errors (already applied internally) | single call path |
 | Sign rules (column sums / mean β) flip whole chromosomes | sign set **per chromosome by an external track**, e.g. replication timing (A = early) |
 | Median-centred eigenvector forces a 50/50 A/B split | components kept continuous; `A`/`B` label is display only |
-| hg19 only | probe table lifted to hg38 (`scripts/probes_hg38.R`); any genome works if the table matches your tracks |
+| hg19, 450k/EPIC annotation per package | one bundled hg38 open-sea table for 450k, EPIC v1 and EPIC v2 (`scripts/probes_hg38.R`) |
+| orientation needs your own track | bundled 4DN replication timing (hg38); `--track` to override |
 | probe × probe correlation matrix per chromosome (memory) | bin × bin via (H Z)(H Z)ᵀ |
 | smoothing across gaps | smoother stops at gaps of more than one empty bin |
 
@@ -28,26 +29,19 @@ Zoom on chr2, 30–90 Mb:
 
 The array tracks reproduce the large A/B blocks seen in Hi-C. Replication timing matches Hi-C more closely
 (ρ ≈ 0.8 on these chromosomes). Different tumour types give nearly the same track: the calls show constitutive
-compartments, not tissue-specific ones. Plots come from `examples/plot_tracks.py` (needs matplotlib), run on any
-`arrayab call` output that has reference columns added.
+compartments, not tissue-specific ones. Plots are made with `arrayab plot` (see HOWTO).
 
-## Install and run
+## Quick start
 
 ```bash
-uv sync                        # add  --extra bigwig  for bigWig orientation tracks
-uv run pytest
-
-uv run arrayab call --beta beta.npy --beta-probes probe_ids.txt --probes probes_hg38.tsv \
-    --samples samples.tsv --track replication_timing.bw --out ab.parquet
+uv sync --extra all
+uv run arrayab call --beta beta.csv.gz --samples samples.tsv --out ab.parquet   # probes + orientation bundled
+uv run arrayab plot ab.parquet:"my cohort" --chr chr1 --rt --out chr1
 ```
 
-- `beta.npy`: probes × samples float array, NaN allowed.
-- `probe_ids.txt`: the row order of `beta.npy`.
-- `samples.tsv`: needs a `series` column (GEO series or batch).
-- `probes_hg38.tsv`: columns `probe chr pos rel snp`, for example from `Rscript scripts/probes_hg38.R hg19ToHg38.over.chain out.tsv` (needs minfi and the 450k annotation package).
-
-Python API: `filter_probes → assign_bins → call_compartments → orient_by_track`, then optionally
-`sample_scores`, `choose_pc_by_density` and `block_bootstrap_spearman`.
+- **Input:** a probes × samples beta matrix (CSV/TSV/parquet/npy, or a GEO series matrix) and a sample sheet (`sample`, `series`). Works for 450k, EPIC v1 and EPIC v2.
+- **Output:** one row per 250 kb bin (hg38), with `compartment`, oriented `pc1..pc3` (positive = A) and probe counts.
+- **Walkthrough:** **[HOWTO.md](HOWTO.md)** covers inputs from minfi, SeSAMe and GEO, options, checking against Hi-C, plotting, the Python API and the bundled data.
 
 ## Defaults and caveats
 
@@ -63,4 +57,4 @@ These come from exploratory work on about 19 tumour groups of GEO arrays. They a
 ## Licence
 
 Artistic License 2.0 (`LICENSE`), the same licence as minfi. This is an independent numpy re-implementation of the method in
-Fortin & Hansen (2015), *Genome Biology* 16:180; please cite that paper.
+Fortin & Hansen (2015), *Genome Biology* 16:180; please cite that paper. Bundled annotation is derived from Bioconductor Illumina annotation packages; replication timing is from the 4D Nucleome portal (see HOWTO §8).
